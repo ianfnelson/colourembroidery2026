@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#F6F4EF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Wistow Temps">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://archive-api.open-meteo.com">
+<title>Wistow temperatures</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #F6F4EF;
+    --card: #FFFFFF;
+    --ink: #1F2A36;
+    --muted: #6B7480;
+    --rule: #E6E2DA;
+    --accent: #0E365C;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 17px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 12px 16px 32px; }
+
+  .stripe { display: flex; height: 6px; border-radius: 3px; overflow: hidden; margin: 8px 0 18px; }
+  .stripe span { flex: 1; }
+
+  header .place { font-size: 15px; font-weight: 600; letter-spacing: .02em; color: var(--muted); text-transform: uppercase; margin: 0; }
+  header h1 { font: 700 34px/1.1 -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; margin: 4px 0 2px; letter-spacing: -.01em; }
+  header .sub { color: var(--muted); font-size: 15px; margin: 0; }
+
+  nav { display: flex; justify-content: space-between; gap: 12px; margin: 18px 0 14px; }
+  nav a, nav span {
+    flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center;
+    border-radius: 12px; font-size: 16px; font-weight: 600; text-decoration: none;
+  }
+  nav a { background: var(--card); color: var(--accent); box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  nav a:active { background: #EDEAE3; }
+  nav span { visibility: hidden; }
+
+  .preview { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; margin: 0 0 16px; }
+  .preview div { aspect-ratio: 1 / 1.3; border-radius: 3px; overflow: hidden; display: flex; flex-direction: column; }
+  .preview div i { flex: 1; }
+
+  .card { background: var(--card); border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06); overflow: hidden; }
+  .row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; padding: 9px 14px; border-top: 1px solid var(--rule); }
+  .row:first-child { border-top: 0; }
+  .row.head { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding-top: 12px; padding-bottom: 6px; }
+  .day { display: flex; align-items: baseline; gap: 8px; }
+  .day b { font-size: 20px; font-variant-numeric: tabular-nums; min-width: 1.4em; }
+  .day small { color: var(--muted); font-size: 14px; }
+  .t { display: flex; align-items: center; gap: 8px; justify-content: flex-end; min-width: 112px; }
+  .t .v { font-variant-numeric: tabular-nums; font-size: 17px; min-width: 3.4em; text-align: right; }
+  .sw { width: 50px; height: 30px; border-radius: 7px; display: flex; align-items: center; justify-content: center;
+        font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+  .prov { color: var(--muted); font-size: 12px; }
+
+  .msg { background: var(--card); border-radius: 16px; padding: 28px 20px; text-align: center; color: var(--muted); }
+  .msg strong { display: block; color: var(--ink); font-size: 19px; margin-bottom: 6px; }
+  .msg button { margin-top: 14px; min-height: 44px; padding: 0 22px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; }
+
+  details { margin-top: 22px; background: var(--card); border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  summary { min-height: 48px; display: flex; align-items: center; padding: 0 16px; font-weight: 600; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "›"; margin-left: auto; color: var(--muted); font-size: 22px; transition: transform .2s; }
+  details[open] summary::after { transform: rotate(90deg); }
+  .key { padding: 0 16px 12px; }
+  .key div { display: grid; grid-template-columns: 50px 1fr; gap: 12px; align-items: center; padding: 6px 0; font-size: 15px; }
+  .key div span:last-child small { color: var(--muted); display: block; font-size: 13px; }
+
+  footer { margin-top: 22px; color: var(--muted); font-size: 13px; text-align: center; }
+  footer a { color: inherit; }
+  .loading { opacity: .5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stripe" id="stripe"></div>
+  <header>
+    <p class="place">Wistow, North Yorkshire</p>
+    <h1 id="title">&nbsp;</h1>
+    <p class="sub" id="sub">&nbsp;</p>
+  </header>
+  <nav id="nav"></nav>
+  <div class="preview" id="preview" aria-hidden="true"></div>
+  <main id="main"></main>
+  <details>
+    <summary>Thread key</summary>
+    <div class="key" id="key"></div>
+  </details>
+  <footer>Daily highs and lows from <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0), in °C.<br>Thread colours are screen approximations of DMC shades.</footer>
+</div>
+
+<script>
+"use strict";
+
+// ---- Configuration -------------------------------------------------------
+const LAT = 53.812, LON = -1.103, TZ = "Europe/London";
+
+// Each band: [lower bound (inclusive) or null, upper bound (exclusive) or null, DMC, name, hex]
+const BANDS = [
+  [null, -3, "550",  "Very Dark Violet",     "#5C184E"],
+  [-3,    0, "820",  "Very Dark Royal Blue", "#0E365C"],
+  [0,     3, "797",  "Royal Blue",           "#13477D"],
+  [3,     6, "799",  "Medium Delft Blue",    "#7495CA"],
+  [6,     9, "3325", "Light Baby Blue",      "#B8D2E6"],
+  [9,    12, "3766", "Light Peacock Blue",   "#99CFD9"],
+  [12,   15, "959",  "Medium Seagreen",      "#59C7B4"],
+  [15,   18, "704",  "Bright Chartreuse",    "#9ECF34"],
+  [18,   21, "444",  "Dark Lemon",           "#FFD600"],
+  [21,   24, "972",  "Deep Canary",          "#FFB515"],
+  [24,   27, "741",  "Medium Tangerine",     "#FFA32B"],
+  [27,   30, "606",  "Bright Orange-Red",    "#FA3203"],
+  [30, null, "816",  "Garnet",               "#970B23"],
+];
+
+// ---- Helpers ---------------------------------------------------------------
+const $ = id => document.getElementById(id);
+const MINUS = "−";
+const fmt = t => (t < 0 ? MINUS : "") + Math.abs(t).toFixed(1);
+const fmtBound = t => (t < 0 ? MINUS : "") + Math.abs(t);
+
+function band(t) {
+  // Round to one decimal first so 2.95 and friends behave as displayed.
+  const x = Math.round(t * 10) / 10;
+  return BANDS.find(([lo, hi]) => (lo === null || x >= lo) && (hi === null || x < hi));
+}
+function textOn(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.32 ? "#1F2A36" : "#FFFFFF";
+}
+
+// Dates are handled as plain "YYYY-MM-DD" strings in UK local time, so BST never shifts a day.
+function londonToday() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+function addDays(iso, n) {
+  const d = new Date(iso + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function addMonths(ym, n) {
+  let [y, m] = ym.split("-").map(Number);
+  m += n; y += Math.floor((m - 1) / 12); m = ((m - 1) % 12 + 12) % 12 + 1;
+  return `${y}-${String(m).padStart(2, "0")}`;
+}
+function daysInMonth(ym) {
+  const [y, m] = ym.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+function monthName(ym) {
+  const [y, m] = ym.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+function weekday(iso) {
+  return new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
+}
+
+async function getDaily(host, start, end) {
+  const q = new URLSearchParams({
+    latitude: LAT, longitude: LON, timezone: TZ,
+    daily: "temperature_2m_max,temperature_2m_min",
+    start_date: start, end_date: end,
+  });
+  const res = await fetch(`https://${host}/v1/${host.startsWith("archive") ? "archive" : "forecast"}?${q}`);
+  if (!res.ok) throw new Error(`${host} answered ${res.status}`);
+  const d = (await res.json()).daily;
+  return d.time.map((date, i) => ({ date, max: d.temperature_2m_max[i], min: d.temperature_2m_min[i] }));
+}
+
+// The archive can lag real time by a few days; fill any gaps from the forecast API, flagged as provisional.
+async function fetchMonth(start, end) {
+  const days = await getDaily("archive-api.open-meteo.com", start, end);
+  const gaps = days.filter(d => d.max == null || d.min == null);
+  if (gaps.length) {
+    try {
+      const fill = await getDaily("api.open-meteo.com", gaps[0].date, gaps[gaps.length - 1].date);
+      const byDate = Object.fromEntries(fill.map(d => [d.date, d]));
+      for (const d of gaps) {
+        const f = byDate[d.date];
+        if (f && f.max != null && f.min != null) Object.assign(d, { max: f.max, min: f.min, provisional: true });
+      }
+    } catch (e) { /* leave the gaps as gaps */ }
+  }
+  return days;
+}
+
+// ---- Rendering -------------------------------------------------------------
+function swatch(t) {
+  const b = band(t);
+  return `<span class="sw" style="background:${b[4]};color:${textOn(b[4])}" title="DMC ${b[2]} ${b[3]}">${b[2]}</span>`;
+}
+
+function renderStatic() {
+  $("stripe").innerHTML = BANDS.map(b => `<span style="background:${b[4]}"></span>`).join("");
+  $("key").innerHTML = BANDS.map(([lo, hi, dmc, name, hex]) => {
+    const range = lo === null ? `below ${fmtBound(hi)} °C` : hi === null ? `${fmtBound(lo)} °C and above` : `${fmtBound(lo)} to ${fmtBound(hi)} °C`;
+    return `<div><span class="sw" style="background:${hex};color:${textOn(hex)}">${dmc}</span><span>${range}<small>DMC ${dmc} · ${name}</small></span></div>`;
+  }).join("");
+}
+
+async function render() {
+  const today = londonToday();
+  const yesterday = addDays(today, -1);
+  const thisMonth = today.slice(0, 7);
+
+  let ym = new URLSearchParams(location.search).get("month");
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym || "") || ym > thisMonth || ym < "1940-01") ym = thisMonth;
+
+  $("title").textContent = monthName(ym);
+  document.title = `Wistow · ${monthName(ym)}`;
+
+  const prev = addMonths(ym, -1), next = addMonths(ym, 1);
+  $("nav").innerHTML =
+    (prev >= "1940-01" ? `<a href="?month=${prev}">‹ ${monthName(prev).split(" ")[0]}</a>` : `<span></span>`) +
+    (ym < thisMonth ? `<a href="?month=${next}">${monthName(next).split(" ")[0]} ›</a>` : `<span></span>`);
+
+  const start = `${ym}-01`;
+  const end = ym === thisMonth ? yesterday : `${ym}-${String(daysInMonth(ym)).padStart(2, "0")}`;
+
+  $("preview").innerHTML = "";
+  if (end < start) {
+    $("sub").textContent = "The month has only just begun";
+    $("main").innerHTML = `<div class="msg"><strong>Nothing to stitch yet</strong>Today’s the 1st, so there’s no complete day this month.<br>Tomorrow there will be one.</div>`;
+    return;
+  }
+
+  $("sub").textContent = ym === thisMonth ? `Up to and including yesterday, ${Number(end.slice(8))} ${monthName(ym).split(" ")[0]}` : "Whole month";
+  $("main").innerHTML = `<div class="msg loading">Fetching the weather…</div>`;
+
+  let days;
+  try {
+    days = (await fetchMonth(start, end)).filter(d => d.date <= end);
+  } catch (e) {
+    $("main").innerHTML = `<div class="msg"><strong>Couldn’t reach the weather service</strong>${e.message}<br><button onclick="render()">Try again</button></div>`;
+    return;
+  }
+
+  // Mini preview of the month as it would be stitched: top half high, bottom half low.
+  $("preview").innerHTML = days.map(d =>
+    d.max == null ? `<div style="background:var(--rule)"></div>`
+      : `<div title="${d.date}"><i style="background:${band(d.max)[4]}"></i><i style="background:${band(d.min)[4]}"></i></div>`
+  ).join("");
+
+  const rows = days.map(d => {
+    const n = Number(d.date.slice(8));
+    if (d.max == null || d.min == null) {
+      return `<div class="row"><span class="day"><b>${n}</b><small>${weekday(d.date)}</small></span><span class="prov" style="grid-column: span 2; text-align:right">not available yet</span></div>`;
+    }
+    return `<div class="row">
+      <span class="day"><b>${n}</b><small>${weekday(d.date)}${d.provisional ? ' <span class="prov">· provisional</span>' : ""}</small></span>
+      <span class="t"><span class="v">${fmt(d.min)}</span>${swatch(d.min)}</span>
+      <span class="t"><span class="v">${fmt(d.max)}</span>${swatch(d.max)}</span>
+    </div>`;
+  }).join("");
+
+  $("main").innerHTML = `<div class="card">
+    <div class="row head"><span>Day</span><span class="t">Low</span><span class="t">High</span></div>
+    ${rows}
+  </div>`;
+}
+
+renderStatic();
+render();
+</script>
+</body>
+</html>
