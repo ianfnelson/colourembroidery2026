@@ -142,6 +142,18 @@ const BANDS = [
   [ 25.0,  null, "DMC"  , "606"  , "Bright Orange-Red"       , "#FA3203"],
 ];
 
+// Days that get a greeting from occasions.js. "MM-DD" comes round every year; a date that moves needs its year,
+// so Mother's Day and Thanksgiving need a new line for each year after 2027.
+const OCCASIONS = {
+  "02-14": "valentine",
+  "2027-03-07": "mothersday",
+  "04-23": "anniversary",
+  "08-24": "birthday",
+  "2027-11-25": "thanksgiving",
+  "12-25": "christmas",
+  "12-31": "newyear",
+};
+
 // ---- Helpers ---------------------------------------------------------------
 const $ = id => document.getElementById(id);
 const MINUS = "−";
@@ -292,8 +304,23 @@ async function render() {
   </div>`;
 }
 
+// Greets on the current month only, so browsing back through the year doesn't set it off again.
+// ?occasion=birthday (or any other name in OCCASIONS) shows that greeting on any day.
+function celebrate() {
+  const params = new URLSearchParams(location.search);
+  const today = londonToday();
+  const onCurrentMonth = (params.get("month") || today).slice(0, 7) === today.slice(0, 7);
+  const name = params.get("occasion") || (onCurrentMonth && (OCCASIONS[today] || OCCASIONS[today.slice(5)]));
+  if (!Object.values(OCCASIONS).includes(name)) return;
+  const script = document.createElement("script");
+  script.src = "occasions.js";
+  script.onload = () => Occasions[name]();
+  document.head.append(script);
+}
+
 renderStatic();
 render();
+celebrate();
 </script>
 </body>
 </html>

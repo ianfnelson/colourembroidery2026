@@ -11,6 +11,7 @@ It succeeds [ColourBlanketWeb](https://github.com/ianfnelson/ColourBlanketWeb), 
 - For each day, shows the low and high in °C, each with a swatch of the thread for that temperature band.
 - Shows a small two-tone preview of the month at the top: the high in the top half of each cell, the low in the bottom half.
 - Includes a collapsible thread key listing all 27 bands, hot to cold.
+- Puts on a small animated greeting on [special days](#special-days).
 - Is built for an iPhone in light mode. It respects the Dynamic Island and safe areas, and installs neatly via **Share → Add to Home Screen**.
 
 No backend, no build step, no API keys, no authentication. The browser calls Open-Meteo directly.
@@ -19,7 +20,8 @@ No backend, no build step, no API keys, no authentication. The browser calls Ope
 
 | File | Purpose |
 |---|---|
-| `index.html` | The entire site: markup, styles and script in one file |
+| `index.html` | The whole site apart from the greetings: markup, styles and script in one file |
+| `occasions.js` | The greetings for special days, loaded only when one is due |
 | `apple-touch-icon.png` | 180×180 Home Screen icon (a stripe of the thread colours) |
 | `Wistow-temperature-DMC-mapping.pdf` | A4 sheet of the thread mapping, with a preview of 2026 as stitched |
 
@@ -71,6 +73,26 @@ Because the bands give equal use rather than equal width, they are narrow in the
 
 To change the mapping, edit the `BANDS` array near the top of the script in `index.html`. It is listed cold to hot, and each entry has the form `[lowerBound | null, upperBound | null, "brand", "thread", "name", "#hex"]`. The lower bound is inclusive, the upper bound is exclusive, and `null` means the band is open-ended. Edit `LAT`, `LON` and `TZ` alongside it if the embroidery ever moves house.
 
+## Special days
+
+On these days the page greets Jocelyn, and each greeting does something more when tapped. To see one on any other day, add its name to the address:
+
+| Date | Test with | What happens | When tapped |
+|---|---|---|---|
+| 14 February | `?occasion=valentine` | A heart cross-stitches itself while others float up the page | The heart sends up more |
+| 7 March 2027 | `?occasion=mothersday` | A garden grows along the top of the readings, and a bee visits | The garden grows another flower |
+| 23 April | `?occasion=anniversary` | Two threads twist together and tie themselves into interlocking rings | The rings tie themselves again |
+| 24 August | `?occasion=birthday` | Bunting with her name, a cake and thread confetti | The candles blow out, then relight |
+| 25 November 2027 | `?occasion=thanksgiving` | A turkey struts in and fans a tail of all 27 threads | The turkey has more to say |
+| 25 December | `?occasion=christmas` | A festive band stitches itself while snow falls | The reindeer jump |
+| 31 December | `?occasion=newyear` | Fireworks over the village, ending with the new year in lights | The sky launches a firework |
+
+Add `&month=YYYY-MM` to see a greeting with another month's readings, such as `?occasion=birthday&month=2026-08`.
+
+The greeting appears on the current month only. Anything that crosses the readings ignores taps and clears itself away within about 20 seconds. If the iPhone's **Reduce Motion** setting is on, the scenes appear without moving.
+
+The wording is at the top of `occasions.js`. The dates are in `OCCASIONS` in `index.html`. Mother's Day and Thanksgiving move, so they need a new line for each year after 2027.
+
 ## Running locally
 
 Any static file server will do:
@@ -110,4 +132,4 @@ Then deploy:
 npx wrangler deploy
 ```
 
-Alternatively, move the two site files into a `public/` folder, point `directory` at that, and skip `.assetsignore` entirely.
+Alternatively, move `index.html`, `occasions.js` and `apple-touch-icon.png` into a `public/` folder, point `directory` at that, and skip `.assetsignore` entirely.
